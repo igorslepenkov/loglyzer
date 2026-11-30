@@ -6,7 +6,6 @@ edition = "2024"
 [dependencies]
 clap = { version = "4.5.47", features = ["derive"] }
 colored_json = "5.0.0"
-crossbeam = "0.8.5"
 flate2 = "1.1.2"
 jmespath = {version = "=0.4.0", features = ["sync"]}
 rayon = "1.12.0"
