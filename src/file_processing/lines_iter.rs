@@ -69,7 +69,10 @@ pub fn handle_line(
                     None
                 }
             }
-            Err(_) => None,
+            Err(err) => {
+                report_error(err.to_string(), None);
+                None
+            }
         }
     } else {
         if let Some(sort_expr) = sort {
@@ -90,7 +93,10 @@ pub fn handle_line(
 
                     Some((line, Some(sort_key)))
                 }
-                Err(_) => None,
+                Err(err) => {
+                    report_error(err.to_string(), None);
+                    None
+                }
             }
         } else {
             Some((line, None))
@@ -102,13 +108,30 @@ fn line_passes_filter(
     line: &Variable,
     filter: &Expression,
 ) -> bool {
-    if let Ok(search_res) = filter.search(line)
-        && let Some(as_boolean) = search_res.as_boolean()
-    {
-        return as_boolean;
-    }
+    match filter.search(line) {
+        Ok(search_res) => {
+            let bool_option = search_res.as_boolean();
 
-    false
+            match bool_option {
+                Some(value) => value,
+                None => {
+                    report_error(
+                        format!(
+                            "Filter search returned non-boolean result: {}",
+                            search_res
+                        ),
+                        None,
+                    );
+
+                    false
+                }
+            }
+        }
+        Err(search_err) => {
+            report_error(search_err.to_string(), None);
+            false
+        }
+    }
 }
 
 fn get_variable_from_json(

@@ -6,11 +6,7 @@ use jmespath::Expression;
 use time::Date;
 use time::macros::format_description;
 
-use crate::AppError;
-use crate::utils::{
-    get_available_cpus_count, get_filter_exp,
-    get_from_date, get_sort_exp, get_to_date,
-};
+use crate::report_error;
 
 use std::num::NonZeroUsize;
 
@@ -34,10 +30,6 @@ pub struct Args {
     /// JMESPath expression filter for all lines
     #[arg(long)]
     pub filter: Option<String>,
-
-    /// Line text search
-    #[arg(short, long, num_args=1..)]
-    pub search: Option<Vec<String>>,
 
     /// JMESPath expression to sort the final results by
     #[arg(long)]
@@ -77,124 +69,164 @@ pub struct ParsedArgs<'a> {
     pub quiete: bool,
 }
 
-impl Args {
-    pub fn init() -> Result<Self, !> {
-        let args = Args::parse();
-        args.validate()?;
-
-        Ok(args)
-    }
-
-    fn validate(&self) -> Result<(), !> {
-        let mut cmd = Args::command();
-
-        if let Some(filter) = &self.filter {
-            Args::validate_jmespath(
-                "filter", filter, &mut cmd,
-            )?
-        }
-
-        if let Some(sort_expr) = &self.sort_by {
-            Args::validate_jmespath(
-                "sort expression",
-                sort_expr,
-                &mut cmd,
-            )?
-        }
-
-        if let Some(from) = &self.from {
-            Args::validate_date("from", from, &mut cmd)?;
-        }
-
-        if let Some(to) = &self.to {
-            Args::validate_date("to", to, &mut cmd)?;
-        }
-
-        if let Some(jobs) = &self.jobs {
-            Args::validate_num_of_jobs(jobs, &mut cmd)?;
-        }
-
-        Ok(())
-    }
-
-    fn validate_jmespath(
+impl<'a> ParsedArgs<'a> {
+    fn parse_jmespath(
         name: &str,
-        expr: &str,
+        expr: &'a str,
         cmd: &mut Command,
-    ) -> Result<(), !> {
+    ) -> Expression<'a> {
         let comp_res = jmespath::compile(expr);
 
-        if let Err(comp_err) = comp_res {
-            cmd.error(
-                ErrorKind::InvalidValue,
-                format!(
-                    "{} is not a valid JMESPATH. {}",
-                    name, comp_err
-                ),
-            )
-            .exit()
+        match comp_res {
+            Ok(expr) => expr,
+            Err(comp_err) => cmd
+                .error(
+                    ErrorKind::InvalidValue,
+                    format!(
+                        "{} is not a valid JMESPATH. {}",
+                        name, comp_err
+                    ),
+                )
+                .exit(),
         }
-
-        Ok(())
     }
 
-    fn validate_date(
+    fn parse_date(
         name: &str,
         expr: &str,
         cmd: &mut Command,
-    ) -> Result<(), !> {
-        if let Err(err) = Date::parse(
+    ) -> Date {
+        match Date::parse(
             expr,
             format_description!("[year]-[month]-[day]"),
         ) {
-            cmd.error(
-                    ErrorKind::InvalidValue,
-                    format!(
-                        "Arg {} is invalid.String should be valid ISO_8601 standard. Error: {}",
-                        name,
-                        err
-                    ),
-                )
-                .exit()
-        }
-
-        Ok(())
-    }
-
-    fn validate_num_of_jobs(
-        jobs: &NonZeroUsize,
-        cmd: &mut Command,
-    ) -> Result<(), !> {
-        if let Ok(cpus) =
-            std::thread::available_parallelism()
-            && cpus < *jobs
-        {
-            cmd.error(
-                ErrorKind::ValueValidation,
-                format!(
-                    "number of jobs should be less than thread::available_parallelism. Available: {}",
-                    cpus
+            Ok(date) => date,
+            Err(err) =>  {
+                cmd.error(
+                        ErrorKind::InvalidValue,
+                        format!(
+                            "Arg {} is invalid.String should be valid ISO_8601 standard. Error: {}",
+                            name,
+                            err
+                        ),
                     )
-                ).exit()
+                    .exit()
+            }
         }
-
-        Ok(())
     }
 
-    pub fn parse_args(
-        &'_ self
-    ) -> Result<ParsedArgs<'_>, AppError> {
-        let available_cpus = get_available_cpus_count()?;
+    fn parse_num_of_jobs(
+        jobs: Option<NonZeroUsize>
+    ) -> NonZeroUsize {
+        let available_parallelism =
+            std::thread::available_parallelism();
 
-        Ok(ParsedArgs {
-            dirs: self.dirs.clone(),
-            from: get_from_date(self),
-            to: get_to_date(self),
-            filter: get_filter_exp(self),
-            sort_by: get_sort_exp(self),
-            jobs: self.jobs.unwrap_or(available_cpus),
-            compact: self.compact,
-            quiete: self.quiete,
-        })
+        match jobs {
+            Some(jobs) => match available_parallelism {
+                Ok(cpus) => {
+                    if jobs > cpus {
+                        report_error(
+                            String::from(
+                                "Number of jobs exceeds number of available cpus on you machine. Using available cpus count",
+                            ),
+                            None,
+                        );
+
+                        return cpus;
+                    }
+
+                    jobs
+                }
+                Err(err) => {
+                    report_error(
+                        String::from(
+                            "Could not check available paralellism. Using provided number of jobs",
+                        ),
+                        Some(err.to_string()),
+                    );
+
+                    jobs
+                }
+            },
+            None => match available_parallelism {
+                Ok(cpus) => cpus,
+                Err(err) => {
+                    report_error(
+                        String::from(
+                            "Could not determine available parallelism. Using 1 thread as default",
+                        ),
+                        Some(err.to_string()),
+                    );
+
+                    NonZeroUsize::MIN
+                }
+            },
+        }
+    }
+}
+
+impl<'a> From<&'a Args> for ParsedArgs<'a> {
+    fn from(args: &'a Args) -> Self {
+        let Args {
+            filter,
+            sort_by,
+            from,
+            to,
+            jobs,
+            dirs,
+            quiete,
+            compact,
+        } = args;
+
+        let mut cmd = Args::command();
+
+        let filter = match filter {
+            Some(filter) => {
+                let expr = Self::parse_jmespath(
+                    "filter", filter, &mut cmd,
+                );
+                Some(expr)
+            }
+            None => None,
+        };
+
+        let sort_by = match sort_by {
+            Some(sort) => {
+                let expr = Self::parse_jmespath(
+                    "sort-by", sort, &mut cmd,
+                );
+
+                Some(expr)
+            }
+            None => None,
+        };
+
+        let from: Option<Date> = if let Some(from) = from {
+            let date =
+                Self::parse_date("from", from, &mut cmd);
+            Some(date)
+        } else {
+            None
+        };
+
+        let to: Option<Date> = if let Some(to) = to {
+            let date = Self::parse_date("to", to, &mut cmd);
+            Some(date)
+        } else {
+            None
+        };
+
+        let jobs = Self::parse_num_of_jobs(*jobs);
+
+        Self {
+            filter,
+            sort_by,
+            from,
+            to,
+            jobs,
+            dirs: dirs.clone(),
+            quiete: *quiete,
+            compact: *compact,
+        }
     }
 }

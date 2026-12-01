@@ -1,65 +1,12 @@
 use std::{
     fs,
     io::{Write, stderr},
-    num::NonZeroUsize,
     path::PathBuf,
-    thread::available_parallelism,
 };
 
-use jmespath::Expression;
-use time::{
-    Date, OffsetDateTime, macros::format_description,
-};
+use time::{Date, OffsetDateTime};
 
-use crate::{args::Args, errors::AppError};
-
-pub fn get_available_cpus_count()
--> Result<NonZeroUsize, AppError> {
-    let available_cpus_res = available_parallelism();
-
-    match available_cpus_res {
-        Ok(res) => Ok(res),
-        Err(err) => {
-            Err(AppError::CouldNotReadAvailableCpusLength(
-                err.to_string(),
-            ))
-        }
-    }
-}
-
-pub fn get_filter_exp(
-    args: &Args
-) -> Option<Expression<'_>> {
-    args.filter
-        .as_ref()
-        .map(|string| jmespath::compile(string).unwrap())
-}
-
-pub fn get_sort_exp(args: &Args) -> Option<Expression<'_>> {
-    args.sort_by
-        .as_ref()
-        .map(|string| jmespath::compile(string).unwrap())
-}
-
-pub fn get_to_date(args: &Args) -> Option<Date> {
-    args.to.as_ref().map(|date_string| {
-        Date::parse(
-            date_string,
-            format_description!("[year]-[month]-[day]"),
-        )
-        .unwrap()
-    })
-}
-
-pub fn get_from_date(args: &Args) -> Option<Date> {
-    args.from.as_ref().map(|date_string| {
-        Date::parse(
-            date_string,
-            format_description!("[year]-[month]-[day]"),
-        )
-        .unwrap()
-    })
-}
+use crate::AppError;
 
 pub fn get_file_created_date(
     file: &PathBuf

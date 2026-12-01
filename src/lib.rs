@@ -1,3 +1,4 @@
+use clap::Parser;
 use rayon::prelude::*;
 
 mod args;
@@ -9,7 +10,6 @@ mod utils;
 
 pub use errors::AppError;
 
-use crate::args::Args;
 use crate::file_processing::{
     FileLineData, get_all_log_lines_iter,
 };
@@ -18,9 +18,8 @@ use crate::styler::print_prittified_logs;
 pub use utils::report_error;
 
 pub fn run() -> Result<(), errors::AppError> {
-    let args = Args::init().unwrap();
-
-    let args = args.parse_args()?;
+    let raw_args = args::Args::parse();
+    let args = args::ParsedArgs::from(&raw_args);
 
     rayon::ThreadPoolBuilder::new()
         .num_threads(args.jobs.get())
