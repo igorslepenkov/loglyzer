@@ -73,14 +73,14 @@ impl<I: Iterator> Chunks<I> {
 /// let batches: Vec<_> = (1..=5).chunks(2).collect();
 /// assert_eq!(batches, vec![vec![1, 2], vec![3, 4], vec![5]]);
 /// ```
-pub trait Chunked: Iterator + Sized {
+pub trait Chunkable: Iterator + Sized {
     fn chunks(
         self,
         size: usize,
     ) -> Chunks<Self>;
 }
 
-impl<I: Iterator> Chunked for I {
+impl<I: Iterator> Chunkable for I {
     fn chunks(
         self,
         size: usize,

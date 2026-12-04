@@ -3,6 +3,7 @@ use std::{fs, path::PathBuf};
 use crate::{
     AppError,
     args::ParsedArgs,
+    file_processing::types::ThreadsSplitConfig,
     utils::{
         check_dir_existence, get_file_created_date,
         report_error,
@@ -99,3 +100,13 @@ fn filter_log_files_with_args(
         (None, None) => true,
     }
 }
+
+// fn split_jobs(
+//     dirs_iter: impl Iterator<Item = ReadDir>
+// ) -> (ThreadsSplitConfig, impl Iterator<Item = ReadDir>) {
+//     let (plain_files, plain_bytes, gz_files, gz_bytes) =
+//         dirs_iter.fold(
+//             (0_usize, 0_usize, 0_usize, 0_usize),
+//             |acc, dir| {},
+//         );
+// }

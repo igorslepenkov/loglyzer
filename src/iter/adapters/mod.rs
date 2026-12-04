@@ -1,3 +1,5 @@
 mod chunks;
+mod walk;
 
-pub use chunks::Chunked;
+pub use chunks::Chunkable;
+pub use walk::Walkable;
