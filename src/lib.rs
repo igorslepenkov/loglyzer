@@ -4,7 +4,7 @@ use rayon::prelude::*;
 mod args;
 mod errors;
 mod file_processing;
-mod iter;
+pub mod iter;
 mod styler;
 mod utils;
 

@@ -70,7 +70,8 @@ impl<I: Iterator> Chunks<I> {
 ///
 /// # Examples
 /// ```
-/// let batches: Vec<_> = (1..=5).chunks(2).collect();
+/// let vec = vec![1, 2, 3, 4, 5];
+/// let batches: Vec<_> = vec.chunks(2).collect();
 /// assert_eq!(batches, vec![vec![1, 2], vec![3, 4], vec![5]]);
 /// ```
 pub trait Chunkable: Iterator + Sized {

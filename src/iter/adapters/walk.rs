@@ -8,13 +8,15 @@ use crate::report_error;
 #[must_use = "iterator adapters are lazy and do nothing unless consumed"]
 pub struct Walk<I>
 where
-    I: Iterator<Item = ReadDir>,
+    I: Iterator<Item = ReadDir> + Send,
 {
     stack: Vec<I::Item>,
     parent: I,
 }
 
-impl<I: Iterator<Item = ReadDir>> Iterator for Walk<I> {
+impl<I: Iterator<Item = ReadDir> + Send> Iterator
+    for Walk<I>
+{
     type Item = PathBuf;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -100,7 +102,7 @@ fn process_dir_entry(
     }
 }
 
-impl<I: Iterator<Item = ReadDir>> Walk<I> {
+impl<I: Iterator<Item = ReadDir> + Send> Walk<I> {
     fn new(parent: I) -> Self {
         Self {
             parent,
@@ -109,130 +111,31 @@ impl<I: Iterator<Item = ReadDir>> Walk<I> {
     }
 }
 
-/// Implements fixed-size batching
-/// of the iterator
+/// Implements recursive walk of the ReadDir iterators
 ///
-/// Last batch could be shorter than `size`,
-/// if parent iterator is empty this iterator
-/// yields nothing
-///
-/// # Panics
-/// If `size` == 0
+/// Yields PathBuf for all entries with file_type.is_file()
+/// inside directory (with all its subdirectories)
 ///
 /// # Examples
+/// ```no_run
+/// use std::fs;
+/// use loglyzer::iter::adapters::Walkable;
+///
+/// let mut dir_iter = vec!["/path1", "/path2", "/path3"]
+///     .into_iter()
+///     .filter_map(|path| fs::read_dir(path).ok())
+///     .walk();
+///
+/// let next = dir_iter.next();
 /// ```
-/// let batches: Vec<_> = (1..=5).chunks(2).collect();
-/// assert_eq!(batches, vec![vec![1, 2], vec![3, 4], vec![5]]);
-/// ```
-
 pub trait Walkable:
-    Iterator<Item = ReadDir> + Sized
+    Iterator<Item = ReadDir> + Sized + Send
 {
     fn walk(self) -> Walk<Self>;
 }
 
-// impl<I: Iterator> Chunked for I {
-//     fn chunks(
-//         self,
-//         size: usize,
-//     ) -> Chunks<Self> {
-//         Chunks::new(self, size)
-//     }
-// }
-
-// #[cfg(test)]
-// mod tests {
-//     use super::*;
-//
-//     #[test]
-//     fn chunks_produced_correctly() {
-//         let data = vec![1, 2, 3, 4, 5, 6, 7, 8, 9];
-//         let mut iter = data.into_iter().chunks(2);
-//
-//         let first_chunk = iter.next();
-//         assert_eq!(first_chunk, Some(vec![1, 2]));
-//
-//         let last_chunk: Option<Vec<i32>> = iter.last();
-//         assert_eq!(last_chunk, Some(vec![9]))
-//     }
-//
-//     #[test]
-//     fn chunks_produced_correctly_with_n_bigger_than_length()
-//     {
-//         let data: Vec<i32> = vec![1, 2, 3];
-//         let mut iter = data.into_iter().chunks(2000);
-//
-//         let mut chunk = iter.next();
-//         assert_eq!(chunk, Some(vec![1, 2, 3]));
-//
-//         chunk = iter.next();
-//         assert_eq!(chunk, None);
-//     }
-//
-//     #[test]
-//     fn size_hint_returns_correct_value() {
-//         let data = vec![1, 2, 3, 4, 5, 6, 7, 8, 9];
-//         let mut iter = data.into_iter().chunks(2);
-//
-//         let mut size_hint = iter.size_hint();
-//         assert_eq!(size_hint, (5, Some(5)));
-//
-//         let _ = iter.next();
-//         size_hint = iter.size_hint();
-//         assert_eq!(size_hint, (4, Some(4)));
-//
-//         let _ = iter.next();
-//         let _ = iter.next();
-//
-//         size_hint = iter.size_hint();
-//         assert_eq!(size_hint, (2, Some(2)));
-//
-//         let _ = iter.next();
-//         let _ = iter.next();
-//
-//         size_hint = iter.size_hint();
-//         assert_eq!(size_hint, (0, Some(0)));
-//     }
-//
-//     #[test]
-//     fn size_hint_returns_correct_value_for_flatten() {
-//         let data = vec![
-//             vec![1, 2],
-//             vec![3, 4],
-//             vec![5, 6],
-//             vec![7, 8],
-//             vec![9],
-//         ];
-//
-//         let iter = data.into_iter().flatten();
-//         let hint = iter.size_hint();
-//
-//         let iter = iter.chunks(2);
-//         let size_hint = iter.size_hint();
-//
-//         assert_eq!(size_hint, (hint.0, hint.1));
-//     }
-//
-//     #[test]
-//     fn size_hint_returns_correct_value_for_filter() {
-//         let data = vec![1, 2, 3, 4, 5, 6, 7, 8, 9];
-//
-//         let iter =
-//             data.into_iter().filter(|item| item % 2 == 0);
-//         let hint = iter.size_hint();
-//
-//         let iter = iter.chunks(2);
-//         let size_hint = iter.size_hint();
-//
-//         assert_eq!(size_hint, (hint.0, Some(5)));
-//     }
-//
-//     #[test]
-//     #[should_panic(
-//         expected = "Chunks size should not be 0"
-//     )]
-//     fn null_size_chunks_panic() {
-//         let data = vec![1, 2, 3, 4, 5, 6, 7, 8, 9];
-//         let _ = data.into_iter().chunks(0);
-//     }
-// }
+impl<I: Iterator<Item = ReadDir> + Send> Walkable for I {
+    fn walk(self) -> Walk<Self> {
+        Walk::new(self)
+    }
+}
