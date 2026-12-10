@@ -62,6 +62,21 @@ pub struct Args {
     /// Restrictions: ```1 <= gz_ratio <= 50```
     #[arg(long)]
     gz_ratio: Option<NonZeroU8>,
+
+    /// Maximum memory usage (megabytes) for app
+    /// Right now it won't work for sorting
+    /// because sorting still requires
+    /// all items in memory
+    ///
+    /// Accepts values in range 1..256.
+    ///
+    /// # Defaults to
+    /// 100Mb
+    ///
+    /// # Todo
+    /// External sorting is planned
+    #[arg(long)]
+    max_mem: Option<NonZeroU8>,
 }
 
 pub struct ParsedArgs<'a> {
@@ -82,6 +97,8 @@ pub struct ParsedArgs<'a> {
     pub quiete: bool,
 
     pub gz_ratio: Option<NonZeroU8>,
+
+    pub max_mem_mb: NonZeroU8,
 }
 
 impl<'a> ParsedArgs<'a> {
@@ -210,6 +227,7 @@ impl<'a> From<&'a Args> for ParsedArgs<'a> {
             quiete,
             compact,
             gz_ratio,
+            max_mem,
         } = args;
 
         let mut cmd = Args::command();
@@ -263,6 +281,10 @@ impl<'a> From<&'a Args> for ParsedArgs<'a> {
             compact: *compact,
             gz_ratio: Self::parse_gz_ratio(
                 *gz_ratio, &mut cmd,
+            ),
+            max_mem_mb: max_mem.unwrap_or(
+                NonZeroU8::new(100)
+                    .expect("Value should be acceptable by NonZeroU8 (0 < x <= 256)"),
             ),
         }
     }

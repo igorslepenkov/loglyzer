@@ -8,15 +8,13 @@ use crate::report_error;
 #[must_use = "iterator adapters are lazy and do nothing unless consumed"]
 pub struct Walk<I>
 where
-    I: Iterator<Item = ReadDir> + Send,
+    I: Iterator<Item = ReadDir>,
 {
     stack: Vec<I::Item>,
     parent: I,
 }
 
-impl<I: Iterator<Item = ReadDir> + Send> Iterator
-    for Walk<I>
-{
+impl<I: Iterator<Item = ReadDir>> Iterator for Walk<I> {
     type Item = PathBuf;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -102,7 +100,7 @@ fn process_dir_entry(
     }
 }
 
-impl<I: Iterator<Item = ReadDir> + Send> Walk<I> {
+impl<I: Iterator<Item = ReadDir>> Walk<I> {
     fn new(parent: I) -> Self {
         Self {
             parent,
@@ -129,12 +127,12 @@ impl<I: Iterator<Item = ReadDir> + Send> Walk<I> {
 /// let next = dir_iter.next();
 /// ```
 pub trait Walkable:
-    Iterator<Item = ReadDir> + Sized + Send
+    Iterator<Item = ReadDir> + Sized
 {
     fn walk(self) -> Walk<Self>;
 }
 
-impl<I: Iterator<Item = ReadDir> + Send> Walkable for I {
+impl<I: Iterator<Item = ReadDir>> Walkable for I {
     fn walk(self) -> Walk<Self> {
         Walk::new(self)
     }

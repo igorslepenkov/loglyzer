@@ -1,7 +1,8 @@
 use std::num::{NonZeroU8, NonZeroUsize};
 
-pub type FileLineData =
-    (String, Option<super::sort_key::SortKey>);
+use super::super::sort_key::SortKey;
+
+pub type FileLineData = (String, Option<SortKey>);
 
 #[derive(Debug, Default)]
 pub struct ThreadsSplitInput {

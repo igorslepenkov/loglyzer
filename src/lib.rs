@@ -1,5 +1,4 @@
 use clap::Parser;
-use rayon::prelude::*;
 
 mod args;
 mod errors;
@@ -11,10 +10,7 @@ mod utils;
 pub use errors::AppError;
 
 use crate::args::ParsedArgs;
-use crate::file_processing::{
-    FileLineData, get_all_log_lines_iter,
-    get_all_log_lines_parallel_iter,
-};
+use crate::file_processing::FileLineData;
 use crate::styler::print_prittified_logs;
 
 pub use utils::report_error;
@@ -27,7 +23,7 @@ pub fn run() -> Result<(), errors::AppError> {
         if args.jobs.get() == 1 {
             sequential_path(&args).collect()
         } else {
-            parallel_path(&args)?.collect()
+            parallel_path(&args)
         };
 
     if args.sort_by.is_some() {
@@ -53,18 +49,9 @@ pub fn run() -> Result<(), errors::AppError> {
 fn sequential_path(
     args: &ParsedArgs
 ) -> impl Iterator<Item = FileLineData> {
-    get_all_log_lines_iter(args)
+    file_processing::sequential::get_all_log_lines(args)
 }
 
-fn parallel_path(
-    args: &ParsedArgs
-) -> Result<
-    impl ParallelIterator<Item = FileLineData>,
-    AppError,
-> {
-    rayon::ThreadPoolBuilder::new()
-        .num_threads(args.jobs.get())
-        .build_global()?;
-
-    Ok(get_all_log_lines_parallel_iter(args))
+fn parallel_path(args: &ParsedArgs) -> Vec<FileLineData> {
+    file_processing::parallel::get_all_log_lines(args)
 }
