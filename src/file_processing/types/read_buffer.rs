@@ -42,10 +42,8 @@ impl<T: Send> ReadBuffer<T> {
     ) -> Result<(), SendError<Vec<T>>> {
         if self.buffer_size > 0 {
             self.buffer_size = 0;
-            self.sender.send(std::mem::replace(
-                &mut self.buffer,
-                vec![],
-            ))
+            self.sender
+                .send(std::mem::take(&mut self.buffer))
         } else {
             Ok(())
         }

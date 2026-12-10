@@ -102,8 +102,8 @@ pub fn get_all_log_lines(
                                 |line| {
                                     handle_line(
                                         line,
-                                        &filter,
-                                        &sort_by,
+                                        filter,
+                                        sort_by,
                                     )
                                 },
                             ),

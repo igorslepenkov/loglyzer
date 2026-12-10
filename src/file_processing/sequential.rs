@@ -18,8 +18,7 @@ pub fn get_all_log_lines(
     } = args;
 
     log_readers_iter(dirs.iter(), args)
-        .map(get_file_lines_iter)
-        .flatten()
+        .flat_map(get_file_lines_iter)
         .filter_map(|line| {
             handle_line(line, filter, sort_by)
         })

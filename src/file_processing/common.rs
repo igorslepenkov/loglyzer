@@ -31,7 +31,7 @@ pub fn log_readers_iter<'a>(
         .filter_map(buf_reader_filter_map)
 }
 
-fn dir_filter_map<'a>(dir: &'a PathBuf) -> Option<ReadDir> {
+fn dir_filter_map(dir: &PathBuf) -> Option<ReadDir> {
     if let Err(err) = check_dir_existence(dir) {
         report_error(err.to_string(), None);
 
