@@ -26,8 +26,9 @@ impl<T: Send> ReadBuffer<T> {
     pub fn push(
         &mut self,
         data: T,
+        size: usize,
     ) -> Result<(), SendError<Vec<T>>> {
-        self.buffer_size += std::mem::size_of_val(&data);
+        self.buffer_size += size;
         self.buffer.push(data);
 
         if self.buffer_size >= self.slot_size {

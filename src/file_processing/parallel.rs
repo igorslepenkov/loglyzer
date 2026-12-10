@@ -1,5 +1,6 @@
 use std::io::BufRead;
 use std::ops::{Div, Mul};
+use std::thread::ScopedJoinHandle;
 use std::{fs, sync::Mutex};
 
 use crate::{args::ParsedArgs, report_error};
@@ -37,7 +38,7 @@ pub fn get_all_log_lines(
         + threads_config.read.get()
         + threads_config.parse.get();
 
-    let bytes_in_megabyte: usize = 10 ^ 6;
+    let bytes_in_megabyte: usize = 1024 * 1024;
     let slot_size_bytes = (max_mem_mb.get() as usize)
         .mul(bytes_in_megabyte)
         .div(total_mem_slots);
@@ -63,7 +64,9 @@ pub fn get_all_log_lines(
                                 {
                                     match line {
                                         Ok(line) => {
-                                            if let Err(err) = buffer.push(line) {
+                                            let line_size = line.len() + std::mem::size_of::<String>();
+
+                                            if let Err(err) = buffer.push(line, line_size) {
                                                 report_error(
                                                     String::from(
                                                         "Could not send lines that were read",
@@ -80,7 +83,7 @@ pub fn get_all_log_lines(
                             }
                             None => break,
                         },
-                        Err(_) => continue,
+                        Err(_) => break,
                     }
                 }
             });
@@ -88,8 +91,9 @@ pub fn get_all_log_lines(
 
         drop(tx);
 
-        (0
-            ..threads_config.parse.get())
+        let handlers: Vec<
+            ScopedJoinHandle<Vec<FileLineData>>,
+        > = (0..threads_config.parse.get())
             .map(|_| {
                 scope.spawn(|| {
                     let receiver = &rx;
@@ -101,8 +105,7 @@ pub fn get_all_log_lines(
                             data.into_iter().filter_map(
                                 |line| {
                                     handle_line(
-                                        line,
-                                        filter,
+                                        line, filter,
                                         sort_by,
                                     )
                                 },
@@ -113,17 +116,19 @@ pub fn get_all_log_lines(
                     result
                 })
             })
-            .map(|handler| handler.join())
-            .filter_map(|result| match result {
-                Ok(data) => Some(data),
-                Err(_) => {
-                    report_error(String::from(
-                        "Could not get result from thread",
-                    ), None);
-                    None
-                }
-            })
-            .flatten()
-            .collect::<Vec<FileLineData>>()
+            .collect();
+
+        handlers.into_iter().map(|handler| handler.join())
+        .filter_map(|result| match result {
+            Ok(data) => Some(data),
+            Err(_) => {
+                report_error(String::from(
+                    "Could not get result from thread",
+                ), None);
+                None
+            }
+        })
+        .flatten()
+        .collect::<Vec<FileLineData>>()
     })
 }

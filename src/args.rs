@@ -68,7 +68,7 @@ pub struct Args {
     /// because sorting still requires
     /// all items in memory
     ///
-    /// Accepts values in range 1..256.
+    /// Accepts values in range 1..255.
     ///
     /// # Defaults to
     /// 100Mb
@@ -284,7 +284,7 @@ impl<'a> From<&'a Args> for ParsedArgs<'a> {
             ),
             max_mem_mb: max_mem.unwrap_or(
                 NonZeroU8::new(100)
-                    .expect("Value should be acceptable by NonZeroU8 (0 < x <= 256)"),
+                    .expect("Value should be acceptable by NonZeroU8 (0 < x <= 255)"),
             ),
         }
     }
