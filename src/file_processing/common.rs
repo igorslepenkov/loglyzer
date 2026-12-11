@@ -125,9 +125,12 @@ pub fn handle_line(
                                 }
                             };
 
-                        Some((line, Some(sort_key)))
+                        Some(FileLineData::new(
+                            line,
+                            Some(sort_key),
+                        ))
                     } else {
-                        Some((line, None))
+                        Some(FileLineData::new(line, None))
                     }
                 } else {
                     None
@@ -155,7 +158,10 @@ pub fn handle_line(
                         }
                     };
 
-                    Some((line, Some(sort_key)))
+                    Some(FileLineData::new(
+                        line,
+                        Some(sort_key),
+                    ))
                 }
                 Err(err) => {
                     report_error(err.to_string(), None);
@@ -163,7 +169,7 @@ pub fn handle_line(
                 }
             }
         } else {
-            Some((line, None))
+            Some(FileLineData::new(line, None))
         }
     }
 }

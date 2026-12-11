@@ -27,11 +27,13 @@ pub fn run() -> Result<(), errors::AppError> {
         };
 
     if args.sort_by.is_some() {
-        all_lines.sort_by(|a, b| a.1.cmp(&b.1));
+        all_lines.sort();
     }
 
-    let result: Vec<String> =
-        all_lines.into_iter().map(|item| item.0).collect();
+    let result: Vec<String> = all_lines
+        .into_iter()
+        .map(|item| item.value)
+        .collect();
 
     if !args.quiete {
         if args.compact {
