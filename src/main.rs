@@ -1,5 +1,9 @@
 use loglyzer::{AppError, report_error, run};
+use mimalloc::MiMalloc;
 use std::process::exit;
+
+#[global_allocator]
+static GLOBAL: MiMalloc = MiMalloc;
 
 fn main() {
     let res = run();

@@ -1,8 +1,7 @@
 use std::{
     fs::{self, File, ReadDir},
     io::{BufRead, BufReader},
-    os::unix::fs::MetadataExt,
-    path::{Path, PathBuf},
+    path::PathBuf,
 };
 
 use jmespath::{Expression, Variable};
@@ -268,46 +267,4 @@ pub fn filter_log_files_with_args(
 
         (None, None) => true,
     }
-}
-
-pub fn split_jobs(
-    dirs_iter: impl Iterator<Item = ReadDir> + Send,
-    args: &ParsedArgs,
-) -> ThreadsSplitConfig {
-    let input = dirs_iter.walk().fold(
-            super::types::ThreadsSplitInput::default(),
-            |mut acc, file| {
-                let meta = fs::metadata(&file);
-
-                match meta {
-                    Ok(meta) => {
-                        let file_compressed = match Path::new(&file).extension() {
-                            Some(ext) => ext.to_string_lossy() == "gz",
-                            None => false
-                        };
-
-                        if file_compressed {
-                            acc.gz_files += 1;
-                            acc.gz_bytes += meta.size();
-                        } else {
-                            acc.plain_files += 1;
-                            acc.plain_bytes += meta.size();
-                        }
-
-                        acc
-                    },
-                    Err(err) => {
-                        report_error(String::from("Could not read metadata from file"), Some(err.to_string()));
-
-                        acc
-                    }
-                }
-            },
-        );
-
-    ThreadsSplitConfig::calculate_from(
-        input,
-        &args.jobs,
-        &args.gz_ratio,
-    )
 }

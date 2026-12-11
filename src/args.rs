@@ -50,19 +50,6 @@ pub struct Args {
     #[arg(short, long, default_value_t = false)]
     pub quiete: bool,
 
-    /// Defines approximate weight for gziped files
-    /// The higher this value, the more threads system
-    /// will try to use for file deflation.
-    ///
-    ///
-    /// You should use this value with jobs >= 4, otherwise
-    /// this argument will not have any impact.
-    ///
-    ///
-    /// Restrictions: ```1 <= gz_ratio <= 50```
-    #[arg(long)]
-    gz_ratio: Option<NonZeroU8>,
-
     /// Maximum memory usage (megabytes) for app
     /// Right now it won't work for sorting
     /// because sorting still requires
@@ -95,8 +82,6 @@ pub struct ParsedArgs<'a> {
     pub compact: bool,
 
     pub quiete: bool,
-
-    pub gz_ratio: Option<NonZeroU8>,
 
     pub max_mem_mb: NonZeroU8,
 }
@@ -195,24 +180,6 @@ impl<'a> ParsedArgs<'a> {
             },
         }
     }
-
-    fn parse_gz_ratio(
-        ratio: Option<NonZeroU8>,
-        cmd: &mut Command,
-    ) -> Option<NonZeroU8> {
-        if let Some(ratio) = ratio {
-            let ratio = ratio.get();
-            if ratio > 50 {
-                cmd.error(
-                        ErrorKind::InvalidValue,
-                        "Arg 'gz_ratio' is invalid, it can't be less than 1 and bigger than 50",
-                    )
-                    .exit()
-            }
-        }
-
-        ratio
-    }
 }
 
 impl<'a> From<&'a Args> for ParsedArgs<'a> {
@@ -226,7 +193,6 @@ impl<'a> From<&'a Args> for ParsedArgs<'a> {
             dirs,
             quiete,
             compact,
-            gz_ratio,
             max_mem,
         } = args;
 
@@ -279,9 +245,6 @@ impl<'a> From<&'a Args> for ParsedArgs<'a> {
             dirs: dirs.clone(),
             quiete: *quiete,
             compact: *compact,
-            gz_ratio: Self::parse_gz_ratio(
-                *gz_ratio, &mut cmd,
-            ),
             max_mem_mb: max_mem.unwrap_or(
                 NonZeroU8::new(100)
                     .expect("Value should be acceptable by NonZeroU8 (0 < x <= 255)"),

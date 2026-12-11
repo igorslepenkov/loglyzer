@@ -3,6 +3,7 @@ use std::ops::{Div, Mul};
 use std::thread::ScopedJoinHandle;
 use std::{fs, sync::Mutex};
 
+use crate::iter::adapters::Walkable;
 use crate::{args::ParsedArgs, report_error};
 
 use crossbeam::channel::bounded;
@@ -18,36 +19,42 @@ pub fn get_all_log_lines(
         filter,
         sort_by,
         max_mem_mb,
+        jobs,
         ..
     } = args;
 
-    let dirs_iter = dirs.clone().into_iter();
+    let files_count = dirs
+        .clone()
+        .into_iter()
+        .filter_map(|path| fs::read_dir(path).ok())
+        .walk()
+        .count();
 
-    let threads_config = split_jobs(
-        dirs_iter.filter_map(|dir_path| {
-            fs::read_dir(dir_path).ok()
-        }),
-        args,
-    );
+    let read_jobs = if filter.is_none() && sort_by.is_none()
+    {
+        jobs.get() - 1
+    } else {
+        (jobs.get() / 3).clamp(1, files_count)
+    };
+
+    let parse_jobs = jobs.get() - read_jobs;
 
     let read_iter =
         Mutex::new(log_readers_iter(dirs.iter(), args));
 
-    let channel_cap = threads_config.read;
-    let total_mem_slots: usize = channel_cap.get()
-        + threads_config.read.get()
-        + threads_config.parse.get();
+    let channel_cap = read_jobs;
+    let total_mem_slots: usize =
+        channel_cap + read_jobs + parse_jobs;
 
     let bytes_in_megabyte: usize = 1024 * 1024;
     let slot_size_bytes = (max_mem_mb.get() as usize)
         .mul(bytes_in_megabyte)
         .div(total_mem_slots);
 
-    let (tx, rx) =
-        bounded::<Vec<String>>(channel_cap.get());
+    let (tx, rx) = bounded::<Vec<String>>(channel_cap);
 
     std::thread::scope(|scope| {
-        for _ in 0..threads_config.read.get() {
+        for _ in 0..read_jobs {
             let sender = tx.clone();
 
             let _ = scope.spawn(|| {
@@ -93,7 +100,7 @@ pub fn get_all_log_lines(
 
         let handlers: Vec<
             ScopedJoinHandle<Vec<FileLineData>>,
-        > = (0..threads_config.parse.get())
+        > = (0..parse_jobs)
             .map(|_| {
                 scope.spawn(|| {
                     let receiver = &rx;

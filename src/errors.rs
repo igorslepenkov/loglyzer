@@ -1,4 +1,3 @@
-use rayon::ThreadPoolBuildError;
 use std::io;
 use thiserror::Error;
 
@@ -44,9 +43,4 @@ pub enum AppError {
 
     #[error("Could not sort by value: {0}")]
     InvalidSortingKey(String),
-
-    #[error("Could not initialize rayon thread pool: {0}")]
-    RayonThreadPoolInitializeError(
-        #[from] ThreadPoolBuildError,
-    ),
 }
