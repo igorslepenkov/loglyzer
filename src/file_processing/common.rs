@@ -125,12 +125,33 @@ pub fn handle_line(
                                 }
                             };
 
-                        Some(FileLineData::new(
+                        match FileLineData::new(
                             line,
                             Some(sort_key),
-                        ))
+                        ) {
+                            Ok(data) => Some(data),
+                            Err(err) => {
+                                report_error(
+                                    "Could not create FileLineData",
+                                    Some(err.to_string()),
+                                );
+
+                                None
+                            }
+                        }
                     } else {
-                        Some(FileLineData::new(line, None))
+                        match FileLineData::new(line, None)
+                        {
+                            Ok(data) => Some(data),
+                            Err(err) => {
+                                report_error(
+                                    "Could not create FileLineData",
+                                    Some(err.to_string()),
+                                );
+
+                                None
+                            }
+                        }
                     }
                 } else {
                     None
@@ -158,10 +179,20 @@ pub fn handle_line(
                         }
                     };
 
-                    Some(FileLineData::new(
+                    match FileLineData::new(
                         line,
                         Some(sort_key),
-                    ))
+                    ) {
+                        Ok(data) => Some(data),
+                        Err(err) => {
+                            report_error(
+                                "Could not create FileLineData",
+                                Some(err.to_string()),
+                            );
+
+                            None
+                        }
+                    }
                 }
                 Err(err) => {
                     report_error(err.to_string(), None);
@@ -169,7 +200,17 @@ pub fn handle_line(
                 }
             }
         } else {
-            Some(FileLineData::new(line, None))
+            match FileLineData::new(line, None) {
+                Ok(data) => Some(data),
+                Err(err) => {
+                    report_error(
+                        "Could not create FileLineData",
+                        Some(err.to_string()),
+                    );
+
+                    None
+                }
+            }
         }
     }
 }

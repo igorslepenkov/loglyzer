@@ -1,5 +1,7 @@
+use std::fs::File;
 use std::io::BufRead;
-use std::ops::{Div, Mul};
+use std::num::NonZeroU8;
+use std::path::PathBuf;
 use std::thread::ScopedJoinHandle;
 use std::{fs, sync::Mutex};
 
@@ -43,13 +45,14 @@ pub fn get_all_log_lines(
         Mutex::new(log_readers_iter(dirs.iter(), args));
 
     let channel_cap = read_jobs;
-    let total_mem_slots: usize =
-        channel_cap + read_jobs + parse_jobs;
 
-    let bytes_in_megabyte: usize = 1024 * 1024;
-    let slot_size_bytes = (max_mem_mb.get() as usize)
-        .mul(bytes_in_megabyte)
-        .div(total_mem_slots);
+    let MemoryLimits {
+        slot_size_bytes,
+        max_memory_bytes,
+        run_size_bytes,
+    } = calculate_memoty_limits(
+        max_mem_mb, read_jobs, parse_jobs,
+    );
 
     let (tx, rx) = bounded::<Vec<String>>(channel_cap);
 
@@ -58,7 +61,7 @@ pub fn get_all_log_lines(
             let sender = tx.clone();
 
             let _ = scope.spawn(|| {
-                let mut buffer = ReadBuffer::new(sender, slot_size_bytes);
+                let mut buffer = Buffer::new(sender, slot_size_bytes);
 
                 loop {
                     match read_iter.lock() {
@@ -104,8 +107,11 @@ pub fn get_all_log_lines(
             .map(|_| {
                 scope.spawn(|| {
                     let receiver = &rx;
+                    let mut written_runs: Vec<PathBuf> =
+                        vec![];
                     let mut result =
                         Vec::<FileLineData>::new();
+                    // let mut buffer = Buffer::new(sender, slot_size)
 
                     while let Ok(data) = receiver.recv() {
                         result.extend(
@@ -138,4 +144,38 @@ pub fn get_all_log_lines(
         .flatten()
         .collect::<Vec<FileLineData>>()
     })
+}
+
+/// Here we calculate memory limits
+/// r - read_threads
+/// w - parse_threads
+/// M - --max-mem
+/// s - slot_size_bytes - 256Kb (heuristic)
+/// R - max_run_size
+/// R = (M - (2*r+w) * s) / w
+/// In plain words: max size of Vec<FileLineData>
+/// for each parse thread (w) equals max memory size
+/// minus 256Kb * (read_threads_count + channel_capacity_count + parse_threads_count)
+fn calculate_memoty_limits(
+    max_mem_mb: &NonZeroU8,
+    read_jobs: usize,
+    parse_jobs: usize,
+) -> MemoryLimits {
+    let bytes_in_kilobyte: usize = 1024;
+    let bytes_in_megabyte: usize = 1024 * 1024;
+
+    let max_memory_bytes =
+        max_mem_mb.get() as usize * bytes_in_megabyte;
+
+    let slot_size_bytes: usize = 256 * bytes_in_kilobyte;
+
+    let max_run_size: usize = (max_memory_bytes
+        - (2 * read_jobs + parse_jobs) * slot_size_bytes)
+        / parse_jobs;
+
+    MemoryLimits {
+        slot_size_bytes,
+        max_memory_bytes,
+        run_size_bytes: max_run_size,
+    }
 }

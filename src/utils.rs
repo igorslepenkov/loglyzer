@@ -1,4 +1,5 @@
 use std::{
+    fmt::Display,
     fs,
     io::{Write, stderr},
     path::PathBuf,
@@ -49,7 +50,7 @@ pub fn check_dir_existence(
 }
 
 pub fn report_error(
-    err: String,
+    err: impl Display,
     reason: Option<String>,
 ) {
     if let Some(reason) = reason {

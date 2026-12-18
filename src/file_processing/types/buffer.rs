@@ -3,14 +3,14 @@ use crossbeam::channel::{SendError, Sender};
 use crate::report_error;
 
 #[derive(Debug)]
-pub struct ReadBuffer<T: Send> {
+pub struct Buffer<T: Send> {
     sender: Sender<Vec<T>>,
     buffer_size: usize,
     buffer: Vec<T>,
     slot_size: usize,
 }
 
-impl<T: Send> ReadBuffer<T> {
+impl<T: Send> Buffer<T> {
     pub fn new(
         sender: Sender<Vec<T>>,
         slot_size: usize,
@@ -51,7 +51,7 @@ impl<T: Send> ReadBuffer<T> {
     }
 }
 
-impl<T: Send> Drop for ReadBuffer<T> {
+impl<T: Send> Drop for Buffer<T> {
     fn drop(&mut self) {
         if let Err(err) = self.flash() {
             report_error(

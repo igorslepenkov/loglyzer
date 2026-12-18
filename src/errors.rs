@@ -43,4 +43,7 @@ pub enum AppError {
 
     #[error("Could not sort by value: {0}")]
     InvalidSortingKey(String),
+
+    #[error("Log line exceeds max line length")]
+    InvalidLineSize,
 }
