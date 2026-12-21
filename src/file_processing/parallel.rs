@@ -111,7 +111,6 @@ pub fn get_all_log_lines(
                         vec![];
                     let mut result =
                         Vec::<FileLineData>::new();
-                    // let mut buffer = Buffer::new(sender, slot_size)
 
                     while let Ok(data) = receiver.recv() {
                         result.extend(

@@ -46,7 +46,7 @@ pub enum SortKey {
 
 impl SortKey {
     const TAG_BYTES: usize = size_of::<u8>();
-    const KEY_LENGTH_BYTES: usize = size_of::<u32>();
+    pub const KEY_LENGTH_BYTES: usize = size_of::<u32>();
     const BOOL_BYTES: usize = size_of::<u8>();
     const NUM_BYTES: usize = size_of::<f64>();
     const STR_LEN: usize = size_of::<u32>();
@@ -112,7 +112,19 @@ impl SortKey {
         reader: &mut impl Read
     ) -> io::Result<Option<Self>> {
         let first_byte_buf = &mut [0u8; 1];
-        let bytes_read = reader.read(first_byte_buf)?;
+        let bytes_read = match reader.read(first_byte_buf) {
+            Ok(bytes_read) => bytes_read,
+            Err(read_err) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "Could not read first key byte: {}",
+                        read_err
+                    ),
+                ));
+            }
+        };
+
         if bytes_read == 0 {
             return Ok(None);
         }
@@ -121,7 +133,17 @@ impl SortKey {
             [0u8; SortKey::KEY_LENGTH_BYTES];
 
         key_len_buf[0] = first_byte_buf[0];
-        reader.read_exact(&mut key_len_buf[1..])?;
+        if let Err(err) =
+            reader.read_exact(&mut key_len_buf[1..])
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!(
+                    "Could not read key length: {}",
+                    err
+                ),
+            ));
+        }
 
         let key_len =
             u32::from_le_bytes(key_len_buf) as usize;
@@ -141,7 +163,15 @@ impl SortKey {
         }
 
         let mut key_buf = vec![0u8; key_len];
-        reader.read_exact(&mut key_buf)?;
+        if let Err(err) = reader.read_exact(&mut key_buf) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!(
+                    "Could not read key payload: {}",
+                    err
+                ),
+            ));
+        }
 
         Self::decode_key_buf(key_buf)
     }
@@ -207,7 +237,7 @@ impl SortKey {
                             io::ErrorKind::InvalidData,
                             format!(
                                 "Could not read UTF-8 string from file. Reason: {}",
-                                err.to_string()
+                                err
                             ),
                         ));
                     }
@@ -217,7 +247,7 @@ impl SortKey {
             }
         };
 
-        if key_payload.len() > 0 {
+        if !key_payload.is_empty() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 "Key length is bigger than expected. File format broken",
